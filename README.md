@@ -23,6 +23,6 @@ node web/ai-server.mjs
 node --test tests/model.test.cjs tests/backup.test.cjs tests/ai-server.test.cjs
 ```
 
-Android 工程使用 JDK 17、Android SDK Platform 35 与 Build Tools 35.0.0，可运行 `bash build-android.sh`。
+Android 工程与网页版共用界面和本地抠图资源，使用 Android 系统相机和文件选择器。构建需要 Node.js、JDK 17、Android SDK Platform 35 与 Build Tools 35.0.0，运行 `bash build-android.sh` 生成调试签名 APK。
 
 示例照片出处记录在 [web/demo/ATTRIBUTION.md](web/demo/ATTRIBUTION.md)。模型和运行时许可位于 [web/cutout-assets](web/cutout-assets)，图标许可位于 [Lucide-LICENSE.txt](Lucide-LICENSE.txt)。

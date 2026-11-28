@@ -5,7 +5,7 @@ project="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Library/Android/sdk}}"
 tools="${ANDROID_BUILD_TOOLS:-$sdk/build-tools/35.0.0}"
 android="$sdk/platforms/android-35/android.jar"
-output="${1:-$project/随身衣橱-0.1.0.apk}"
+output="${1:-$project/随身衣橱-0.1.1.apk}"
 keystore="${WARDROBE_KEYSTORE:-$project/.local-signing/debug.keystore}"
 java_bin="${JAVA_HOME:+$JAVA_HOME/bin/}"
 scratch="$(mktemp -d)"
@@ -19,9 +19,10 @@ for path in "$android" "$tools/aapt2" "$tools/d8" "$tools/zipalign" "$tools/apks
 done
 
 mkdir -p "$scratch/classes" "$scratch/dex" "$(dirname "$output")"
+node "$project/web/build.mjs" --android "$scratch/assets"
 "$tools/aapt2" compile --dir "$project/app/res" -o "$scratch/resources.zip"
 "$tools/aapt2" link -o "$scratch/unsigned.apk" --manifest "$project/app/AndroidManifest.xml" \
-  -I "$android" -A "$project/app/assets" "$scratch/resources.zip"
+  -I "$android" -A "$scratch/assets" "$scratch/resources.zip"
 
 "${java_bin}javac" --release 8 -encoding UTF-8 -Xlint:-deprecation -classpath "$android" \
   -d "$scratch/classes" "$project"/app/java/cn/junsmart/wardrobe/*.java

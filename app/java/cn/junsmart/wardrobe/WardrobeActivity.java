@@ -30,6 +30,7 @@ public final class WardrobeActivity extends Activity {
     private static final int PICK_IMAGE = 41;
     private static final int CAPTURE_IMAGE = 42;
     private WebView web;
+    private AndroidBackup backup;
     private ValueCallback<Uri[]> upload;
     private Uri cameraUri;
     private File cameraFile;
@@ -40,7 +41,7 @@ public final class WardrobeActivity extends Activity {
         FrameLayout content = new FrameLayout(this);
         content.addView(web, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        int paper = Color.rgb(247, 248, 244);
+        int paper = Color.rgb(253, 252, 250);
         content.setBackgroundColor(paper);
         getWindow().getDecorView().setBackgroundColor(paper);
         getWindow().setStatusBarColor(paper);
@@ -64,16 +65,14 @@ public final class WardrobeActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        backup = new AndroidBackup(this);
+        web.addJavascriptInterface(backup, "WardrobeAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (!isLocal(uri)) return notFound();
-                String path = uri.getPath();
-                if (path == null || !path.matches("/[a-z]+\\.(html|js|css|svg)")) return notFound();
-                String mime = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "application/javascript"
-                    : path.endsWith(".css") ? "text/css" : "image/svg+xml";
+                if (!isLocal(uri) || !"/index.html".equals(uri.getPath())) return notFound();
                 try {
-                    return new WebResourceResponse(mime, "UTF-8", getAssets().open(path.substring(1)));
+                    return new WebResourceResponse("text/html", "UTF-8", getAssets().open("index.html"));
                 } catch (IOException missing) {
                     return notFound();
                 }
@@ -99,11 +98,11 @@ public final class WardrobeActivity extends Activity {
                 upload = callback;
                 try {
                     if (params.isCaptureEnabled()) openCamera();
-                    else openPhotos();
+                    else openDocument(params.getAcceptTypes());
                 } catch (IOException | ActivityNotFoundException | SecurityException unavailable) {
                     clearCamera();
                     finishUpload(null);
-                    toast(params.isCaptureEnabled() ? "无法打开相机，可使用选图" : "无法打开相册");
+                    toast(params.isCaptureEnabled() ? "无法打开相机，可使用选图" : "无法打开文件选择器");
                 }
                 return true;
             }
@@ -120,10 +119,14 @@ public final class WardrobeActivity extends Activity {
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
     }
 
-    private void openPhotos() {
+    private void openDocument(String[] acceptedTypes) {
+        boolean imagesOnly = true;
+        for (String type : acceptedTypes) {
+            if (type.contains("json")) imagesOnly = false;
+        }
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("image/*");
+        intent.setType(imagesOnly ? "image/*" : "*/*");
         startActivityForResult(intent, PICK_IMAGE);
     }
 
@@ -140,7 +143,9 @@ public final class WardrobeActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
-        if (code == PICK_IMAGE) {
+        if (code == AndroidBackup.REQUEST_CODE) {
+            backup.onActivityResult(result, data);
+        } else if (code == PICK_IMAGE) {
             Uri picked = result == RESULT_OK && data != null ? data.getData() : null;
             finishUpload(picked);
         } else if (code == CAPTURE_IMAGE) {
@@ -183,6 +188,7 @@ public final class WardrobeActivity extends Activity {
     @Override protected void onDestroy() {
         finishUpload(null);
         clearCamera();
+        backup.close();
         web.destroy();
         super.onDestroy();
     }

@@ -1,9 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const here = new URL('./', import.meta.url);
 const assets = new URL('../app/assets/', here);
-const dist = new URL('dist/', here);
+const [target, output, ...rest] = process.argv.slice(2);
+const android = target === '--android' && Boolean(output) && rest.length === 0;
+if (target && !android) throw new Error('Usage: node web/build.mjs [--android output-dir]');
+const dist = android ? pathToFileURL(resolve(output) + sep) : new URL('dist/', here);
 const demos = new URL('demo/', here);
 const cutoutAssets = new URL('cutout-assets/', here);
 const read = (directory, file) => readFile(new URL(file, directory), 'utf8');
@@ -47,6 +52,7 @@ const scripts = [
   'window.wardrobeDemoPhotos = ' + JSON.stringify(demoPhotos) + ';\n' +
     'window.wardrobeDemoCredits = ' + JSON.stringify(demoCredits) + ';',
   await read(here, 'trial.js'),
+  ...(android ? [await read(new URL('../app/', here), 'android-backup.js')] : []),
   (await asset('app.js')).replaceAll('icons.svg#', '#icon-')
 ].map(block);
 const hashes = scripts.map(source => "'sha256-" + createHash('sha256').update(source).digest('base64') + "'");
@@ -58,7 +64,7 @@ const policy = [
 await mkdir(dist, { recursive: true });
 await writeFile(new URL('index.html', dist), base
   .replace(/content="default-src [^"]+"/, 'content="' + policy + '"')
-  .replace('<title>随身衣橱</title>', '<title>随身衣橱 · 网页试用</title>')
+  .replace('<title>随身衣橱</title>', android ? '<title>随身衣橱</title>' : '<title>随身衣橱 · 网页试用</title>')
   .replace(/  <link rel="stylesheet" href="style\.css">\r?\n/, '')
   .replace(/  <script src="[^"]+" defer><\/script>\r?\n/g, '')
   .replace('</head>', () => '<style>\n' + style + '\n' + trialStyle + '</style>\n</head>')
