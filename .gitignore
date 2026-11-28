@@ -1,0 +1,9 @@
+.local-signing/
+*.apk
+*.apk.idsig
+.env
+.env.*
+随身衣橱备份-*.json
+*.backup.json
+test-results/
+playwright-report/
